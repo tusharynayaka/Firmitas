@@ -6,12 +6,13 @@
 
 Firmitas is a client-side structural analysis tool for students. It gives real-time beam analysis with free-body diagrams, aligned shear and moment diagrams, the hand-calculation equations behind the reactions, and print-friendly exports.
 
+<p>
+  <img src="docs/screenshot2.png" alt="site ss" width="100%" />
+</p>
+
 <table>
   <tr>
     <td><img src="docs/screenshot1.png" alt="site ss" width="100%" /></td>
-    <td><img src="docs/screenshot2.png" alt="site ss" width="100%" /></td>
-  </tr>
-  <tr>
     <td><img src="docs/screenshot3.png" alt="site ss" width="100%" /></td>
     <td><img src="docs/screenshot4.png" alt="site ss" width="100%" /></td>
   </tr>
