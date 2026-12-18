@@ -1,28 +1,99 @@
-import React, { useMemo } from 'react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts';
-import type { BeamConfig, BeamResult, BeamPointData } from '../../types/beam.types';
+import React from "react";
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  ReferenceLine,
+} from "recharts";
+import type { BeamConfig, BeamResult } from "../../types/beam.types";
+import { useThemeTokens, type ThemeTokens } from "../../hooks/useThemeTokens";
+import {
+  BEAM_SYNC_ID,
+  CHART_MARGIN_LEFT,
+  CHART_MARGIN_RIGHT,
+  CHART_MARGIN_TOP,
+  CHART_MARGIN_BOTTOM,
+  CHART_YAXIS_WIDTH,
+  computeNiceTicks,
+  getGuidePositions,
+} from "./beamChartLayout";
 
 interface BeamDiagramsProps {
   config: BeamConfig;
   result: BeamResult;
+  tokensOverride?: ThemeTokens;
+  hideTooltip?: boolean;
+  syncId?: string;
+  afterReactions?: React.ReactNode;
 }
 
-export const BeamDiagrams: React.FC<BeamDiagramsProps> = ({ config, result }) => {
-  const data = result.points.map(p => ({
+export const BeamDiagrams: React.FC<BeamDiagramsProps> = ({
+  config,
+  result,
+  tokensOverride,
+  hideTooltip = false,
+  syncId = BEAM_SYNC_ID,
+  afterReactions,
+}) => {
+  const tokens = useThemeTokens(tokensOverride);
+
+  const length = Math.max(0.1, Number(config.length) || 0.1);
+  const xTicks = computeNiceTicks(config.length);
+  const guidePositions = getGuidePositions(config);
+
+  const data = result.points.map((p) => ({
     x: Number(p.x.toFixed(2)),
     v: p.v,
     m: p.m,
-    d: p.d * 1000 // Convert m to mm for display
+    d: p.d * 1000, // Convert m to mm for display
   }));
+
+  const tickStyle = {
+    fontSize: 10,
+    fill: tokens.axis,
+    fontFamily: "var(--font-mono)",
+  };
+
+  const chartMargin = {
+    top: CHART_MARGIN_TOP,
+    right: CHART_MARGIN_RIGHT,
+    left: CHART_MARGIN_LEFT,
+    bottom: CHART_MARGIN_BOTTOM,
+  };
 
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
-        <div className="bg-slate-900 border border-slate-700 p-3 rounded-lg shadow-xl text-slate-200 text-xs">
-          <p className="font-semibold text-white mb-1">Position: {label} m</p>
+        <div
+          className="px-2.5 py-1.5 rounded-sm text-xs border"
+          style={{
+            backgroundColor: tokens.tooltipBg,
+            borderColor: tokens.tooltipBorder,
+            color: tokens.text,
+          }}
+        >
+          <p
+            className="tabular-mono font-semibold mb-0.5"
+            style={{ color: tokens.text }}
+          >
+            x = {label} m
+          </p>
           {payload.map((entry: any, index: number) => (
-            <p key={index} style={{ color: entry.color }}>
-              {entry.name}: {Number(entry.value.toFixed(2))} {entry.dataKey === 'v' ? 'kN' : entry.dataKey === 'm' ? 'kNm' : 'mm'}
+            <p
+              key={index}
+              className="tabular-mono"
+              style={{ color: entry.color }}
+            >
+              {entry.name}: {Number(entry.value.toFixed(2))}{" "}
+              {entry.dataKey === "v"
+                ? "kN"
+                : entry.dataKey === "m"
+                  ? "kNm"
+                  : "mm"}
             </p>
           ))}
         </div>
@@ -31,32 +102,107 @@ export const BeamDiagrams: React.FC<BeamDiagramsProps> = ({ config, result }) =>
     return null;
   };
 
+  const renderGuides = () =>
+    guidePositions.map((pos) => (
+      <ReferenceLine
+        key={`guide-${pos}`}
+        x={pos}
+        stroke={tokens.guide}
+        strokeDasharray="3 3"
+        strokeWidth={1}
+        ifOverflow="extendDomain"
+      />
+    ));
+
   return (
-    <div className="space-y-8">
-        
-        {/* Support Reactions Output */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {result.reactions.map((r, i) => (
-                <div key={i} className="bg-slate-50 p-3 rounded-lg border border-slate-200">
-                    <p className="text-xs text-slate-500 font-medium">Support at {r.x.toFixed(2)}m</p>
-                    <p className="text-sm font-semibold text-slate-800">Ry: {Number(r.R.toFixed(2))} kN</p>
-                    {Math.abs(r.M) > 1e-4 && <p className="text-sm font-semibold text-slate-800">M: {Number(r.M.toFixed(2))} kNm</p>}
-                </div>
-            ))}
-        </div>
+    <div className="space-y-2">
+      {/* Support Reactions Output */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-1.5">
+        {result.reactions.map((r, i) => {
+          const hasForce = Math.abs(r.R) > 1e-4;
+          const forceDir = hasForce ? (r.R >= 0 ? " ↑" : " ↓") : "";
+          const hasMoment = Math.abs(r.M) > 1e-4;
+          // Solver stores M = -reactF[2*node+1], so r.M < 0 is CCW (↺) resisting moment
+          const momentDir = r.M < 0 ? " ↺" : " ↻";
+          return (
+            <div
+              key={i}
+              className="bg-subtle px-2.5 py-1.5 rounded-sm border border-border"
+            >
+              <p className="text-[10px] font-mono text-muted uppercase tracking-wider leading-tight">
+                Support @ {r.x.toFixed(2)} m
+              </p>
+              <p className="text-xs tabular-mono font-semibold text-text leading-snug">
+                Ry: {Number(Math.abs(r.R).toFixed(2))}
+                <span className="text-muted font-normal"> kN{forceDir}</span>
+              </p>
+              {hasMoment && (
+                <p className="text-xs tabular-mono font-semibold text-text leading-snug">
+                  M: {Number(Math.abs(r.M).toFixed(2))}
+                  <span className="text-muted font-normal">
+                    {" "}
+                    kNm{momentDir}
+                  </span>
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Collapsible Equilibrium Equations Drawer slot */}
+      {afterReactions}
 
       {/* Shear Force Diagram */}
       <div>
-        <h3 className="text-sm font-semibold text-slate-700 mb-2">Shear Force Diagram (V)</h3>
-        <div className="h-48 bg-white border border-slate-100 rounded-lg p-2">
+        <div className="flex items-center justify-between mb-0.5">
+          <h3 className="text-[10px] font-semibold text-text-secondary uppercase tracking-widest">
+            Shear Force Diagram (V)
+          </h3>
+          <span className="text-[10px] font-mono text-muted">kN</span>
+        </div>
+        <div className="h-[168px] bg-surface border border-border rounded-sm py-1">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 10, right: 30, left: 10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-              <XAxis dataKey="x" type="number" domain={[0, config.length]} tick={{fontSize: 10, fill: '#64748b'}} />
-              <YAxis tick={{fontSize: 10, fill: '#64748b'}} tickFormatter={v => Number(v.toFixed(2)).toString()}/>
-              <Tooltip content={<CustomTooltip />} />
-              <ReferenceLine y={0} stroke="#94a3b8" />
-              <Area type="monotone" dataKey="v" name="Shear" stroke="#3b82f6" fillOpacity={0.2} fill="#3b82f6" isAnimationActive={false} />
+            <AreaChart data={data} margin={chartMargin} syncId={syncId}>
+              <CartesianGrid
+                strokeDasharray="2 3"
+                stroke={tokens.grid}
+                vertical={false}
+              />
+              <XAxis
+                dataKey="x"
+                type="number"
+                domain={[0, length]}
+                ticks={xTicks}
+                tick={tickStyle}
+                axisLine={{ stroke: tokens.border }}
+                tickLine={{ stroke: tokens.border }}
+              />
+              <YAxis
+                tick={tickStyle}
+                tickFormatter={(v) => Number(v.toFixed(2)).toString()}
+                axisLine={{ stroke: tokens.border }}
+                tickLine={{ stroke: tokens.border }}
+                width={CHART_YAXIS_WIDTH}
+              />
+              {renderGuides()}
+              <ReferenceLine y={0} stroke={tokens.refLine} />
+              {!hideTooltip && (
+                <Tooltip
+                  content={<CustomTooltip />}
+                  cursor={{ stroke: tokens.refLine, strokeWidth: 1 }}
+                />
+              )}
+              <Area
+                type="monotone"
+                dataKey="v"
+                name="Shear"
+                stroke={tokens.shear}
+                strokeWidth={1.75}
+                fillOpacity={1}
+                fill={tokens.shearFill}
+                isAnimationActive={false}
+              />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -64,35 +210,96 @@ export const BeamDiagrams: React.FC<BeamDiagramsProps> = ({ config, result }) =>
 
       {/* Bending Moment Diagram */}
       <div>
-        <h3 className="text-sm font-semibold text-slate-700 mb-2">Bending Moment Diagram (M)</h3>
-        <div className="h-48 bg-white border border-slate-100 rounded-lg p-2">
+        <div className="flex items-center justify-between mb-0.5">
+          <h3 className="text-[10px] font-semibold text-text-secondary uppercase tracking-widest">
+            Bending Moment Diagram (M)
+          </h3>
+          <span className="text-[10px] font-mono text-muted">kNm</span>
+        </div>
+        <div className="h-[168px] bg-surface border border-border rounded-sm py-1">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 10, right: 30, left: 10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-              <XAxis dataKey="x" type="number" domain={[0, config.length]} tick={{fontSize: 10, fill: '#64748b'}} />
-              <YAxis tick={{fontSize: 10, fill: '#64748b'}} tickFormatter={v => Number(v.toFixed(2)).toString()} />
-              <Tooltip content={<CustomTooltip />} />
-              <Area type="step" dataKey="m" name="Moment" stroke="#ef4444" fillOpacity={0.2} fill="#ef4444" isAnimationActive={false} />
+            <AreaChart data={data} margin={chartMargin} syncId={syncId}>
+              <CartesianGrid
+                strokeDasharray="2 3"
+                stroke={tokens.grid}
+                vertical={false}
+              />
+              <XAxis
+                dataKey="x"
+                type="number"
+                domain={[0, length]}
+                ticks={xTicks}
+                tick={tickStyle}
+                axisLine={{ stroke: tokens.border }}
+                tickLine={{ stroke: tokens.border }}
+              />
+              <YAxis
+                tick={tickStyle}
+                tickFormatter={(v) => Number(v.toFixed(2)).toString()}
+                axisLine={{ stroke: tokens.border }}
+                tickLine={{ stroke: tokens.border }}
+                width={CHART_YAXIS_WIDTH}
+              />
+              {renderGuides()}
+              <ReferenceLine y={0} stroke={tokens.refLine} />
+              {!hideTooltip && (
+                <Tooltip
+                  content={<CustomTooltip />}
+                  cursor={{ stroke: tokens.refLine, strokeWidth: 1 }}
+                />
+              )}
+              <Area
+                type="step"
+                dataKey="m"
+                name="Moment"
+                stroke={tokens.moment}
+                strokeWidth={1.75}
+                fillOpacity={1}
+                fill={tokens.momentFill}
+                isAnimationActive={false}
+              />
             </AreaChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      {/* Deflection Diagram */}
+      {/* Deflection Diagram
       <div>
-        <h3 className="text-sm font-semibold text-slate-700 mb-2">Deflection (δ)</h3>
-        <div className="h-48 bg-white border border-slate-100 rounded-lg p-2">
+        <div className="flex items-center justify-between mb-0.5">
+          <h3 className="text-[10px] font-semibold text-text-secondary uppercase tracking-widest">
+            Deflection (δ)
+          </h3>
+          <span className="text-[10px] font-mono text-muted">mm</span>
+        </div>
+        <div className="h-[164px] bg-surface border border-border rounded-sm py-1">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 10, right: 30, left: 10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-              <XAxis dataKey="x" type="number" domain={[0, config.length]} tick={{fontSize: 10, fill: '#64748b'}} />
-              <YAxis tick={{fontSize: 10, fill: '#64748b'}} tickFormatter={v => Number(v.toFixed(3)).toString()} />
-              <Tooltip content={<CustomTooltip />} />
+            <AreaChart data={data} margin={chartMargin} syncId={syncId}>
+              <CartesianGrid strokeDasharray="2 3" stroke={tokens.grid} vertical={false} />
+              <XAxis
+                dataKey="x"
+                type="number"
+                domain={[0, length]}
+                ticks={xTicks}
+                tick={tickStyle}
+                axisLine={{ stroke: tokens.border }}
+                tickLine={{ stroke: tokens.border }}
+              />
+              <YAxis
+                tick={tickStyle}
+                tickFormatter={v => Number(v.toFixed(3)).toString()}
+                axisLine={{ stroke: tokens.border }}
+                tickLine={{ stroke: tokens.border }}
+                width={CHART_YAXIS_WIDTH}
+              />
+              {renderGuides()}
+              <ReferenceLine y={0} stroke={tokens.refLine} />
+              {!hideTooltip && (
+                <Tooltip content={<CustomTooltip />} cursor={{ stroke: tokens.refLine, strokeWidth: 1 }} />
+              )}
             </AreaChart>
           </ResponsiveContainer>
         </div>
-      </div>
-
+      </div> */}
     </div>
   );
 };

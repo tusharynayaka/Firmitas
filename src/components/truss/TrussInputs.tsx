@@ -21,53 +21,75 @@ export const TrussInputs: React.FC<TrussInputsProps> = ({ config, onChange, gene
     };
 
     return (
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <div className="bg-slate-50 px-5 py-4 border-b border-slate-200">
-                <h2 className="text-sm font-semibold text-slate-800 uppercase tracking-wider">Truss Properties (Pratt Template)</h2>
+        <section className="bg-panel rounded-md border border-border overflow-hidden">
+            <div className="bg-panel-header px-4 py-2.5 border-b border-border">
+                <h2 className="text-[11px] font-semibold text-text-secondary uppercase tracking-widest">
+                    Truss Properties (Pratt Template)
+                </h2>
             </div>
-            <div className="p-5 space-y-4">
+            <div className="p-4 space-y-4">
                 <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Span Length (m)</label>
-                    <input 
-                        type="number" 
-                        value={span} 
-                        onChange={e => setSpan(Number(e.target.value))}
-                        className="w-full text-sm border-slate-300 rounded focus:ring-indigo-500 p-2 border"
-                    />
+                    <label htmlFor="truss-span" className="block text-[11px] font-medium text-muted uppercase tracking-wider mb-1.5">
+                        Span Length
+                    </label>
+                    <div className="relative">
+                        <input
+                            id="truss-span"
+                            type="number"
+                            value={span}
+                            onChange={e => setSpan(Number(e.target.value))}
+                            className="eng-input tabular-mono w-full text-xs px-2.5 py-1.5 pr-8 text-right"
+                        />
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-muted pointer-events-none">
+                            m
+                        </span>
+                    </div>
                 </div>
                 <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Height (m)</label>
-                    <input 
-                        type="number" 
-                        value={height} 
-                        onChange={e => setHeight(Number(e.target.value))}
-                        className="w-full text-sm border-slate-300 rounded focus:ring-indigo-500 p-2 border"
-                    />
+                    <label htmlFor="truss-height" className="block text-[11px] font-medium text-muted uppercase tracking-wider mb-1.5">
+                        Height
+                    </label>
+                    <div className="relative">
+                        <input
+                            id="truss-height"
+                            type="number"
+                            value={height}
+                            onChange={e => setHeight(Number(e.target.value))}
+                            className="eng-input tabular-mono w-full text-xs px-2.5 py-1.5 pr-8 text-right"
+                        />
+                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-muted pointer-events-none">
+                            m
+                        </span>
+                    </div>
                 </div>
                 <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">Number of Panels</label>
-                    <input 
-                        type="number" 
-                        value={panels} 
+                    <label htmlFor="truss-panels" className="block text-[11px] font-medium text-muted uppercase tracking-wider mb-1.5">
+                        Number of Panels
+                    </label>
+                    <input
+                        id="truss-panels"
+                        type="number"
+                        value={panels}
                         onChange={e => setPanels(Number(e.target.value))}
-                        className="w-full text-sm border-slate-300 rounded focus:ring-indigo-500 p-2 border"
+                        className="eng-input tabular-mono w-full text-xs px-2.5 py-1.5 text-right"
                         min="2"
                         step="1"
                     />
                 </div>
-                
-                <button 
+
+                <button
+                    type="button"
                     onClick={handleApplyTemplate}
-                    className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-md transition-colors"
+                    className="w-full bg-accent hover:bg-accent-hover text-accent-contrast font-medium py-1.5 px-3 rounded-sm transition-colors duration-150 text-xs cursor-pointer"
                 >
                     Apply Pratt Truss Template
                 </button>
             </div>
-            <div className="p-5 border-t border-slate-200 bg-slate-50">
-                <p className="text-xs text-slate-500">
+            <div className="px-4 py-3 border-t border-border bg-subtle">
+                <p className="text-[11px] text-muted leading-relaxed">
                     Advanced node/member editing is restricted in this template MVP. The template automatically applies a 10kN downward load at the center bottom node.
                 </p>
             </div>
-        </div>
+        </section>
     );
 };

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Download, Table } from 'lucide-react';
 import type { TrussConfig, TrussResult } from '../../types/truss.types';
 import { exportAsPNG, exportAsCSV } from '../../lib/exportUtils';
+import { useThemeTokens } from '../../hooks/useThemeTokens';
 
 interface TrussDiagramProps {
     config: TrussConfig;
@@ -10,6 +11,7 @@ interface TrussDiagramProps {
 
 export const TrussDiagram: React.FC<TrussDiagramProps> = ({ config, result }) => {
     const [hoveredMember, setHoveredMember] = useState<string | null>(null);
+    const tokens = useThemeTokens();
 
     const handleExportPNG = () => exportAsPNG('truss-diagram-container', 'truss-analysis');
     const handleExportCSV = () => {
@@ -44,14 +46,16 @@ export const TrussDiagram: React.FC<TrussDiagramProps> = ({ config, result }) =>
     const vbHeight = vbMaxY - vbMinY;
 
     return (
-        <div className="flex-1 flex flex-col gap-4">
-            <div className="flex-1 bg-slate-50 border border-slate-200 rounded-lg overflow-hidden relative min-h-[400px]">
+        <div className="flex-1 flex flex-col gap-3">
+            <div className="flex-1 bg-surface border border-border rounded-sm overflow-hidden relative min-h-[400px]">
                 <svg 
                     width="100%" 
                     height="100%" 
                     viewBox={`${vbMinX} ${-vbMaxY} ${vbWidth} ${vbHeight}`} 
                     preserveAspectRatio="xMidYMid meet"
                     className="absolute inset-0"
+                    role="img"
+                    aria-label="2D truss member force diagram"
                 >
                     {/* Y is flipped in viewBox (-vbMaxY) and we flip elements with transform scaleY(-1) */}
                     <g transform={`scale(1, -1)`}>
@@ -66,12 +70,12 @@ export const TrussDiagram: React.FC<TrussDiagramProps> = ({ config, result }) =>
                             const res = result.memberResults.find(r => r.id === member.id);
                             const isHovered = hoveredMember === member.id;
                             
-                            // Color coding: Compression = red, Tension = green, Zero = gray
-                            let strokeColor = '#94a3b8'; // default gray
+                            // Color coding from theme tokens: Compression, Tension, Zero
+                            let strokeColor = tokens.zeroForce;
                             if (res) {
-                                if (res.isZero) strokeColor = '#94a3b8';
-                                else if (res.isTension) strokeColor = '#10b981'; // Green
-                                else strokeColor = '#ef4444'; // Red
+                                if (res.isZero) strokeColor = tokens.zeroForce;
+                                else if (res.isTension) strokeColor = tokens.tension;
+                                else strokeColor = tokens.compression;
                             }
 
                             return (
@@ -84,7 +88,7 @@ export const TrussDiagram: React.FC<TrussDiagramProps> = ({ config, result }) =>
                                         strokeLinecap="round"
                                         onMouseEnter={() => setHoveredMember(member.id)}
                                         onMouseLeave={() => setHoveredMember(null)}
-                                        className="transition-all cursor-pointer"
+                                        className="cursor-pointer"
                                     />
                                     {/* Invisible thicker line for easier hovering */}
                                     <line 
@@ -107,8 +111,8 @@ export const TrussDiagram: React.FC<TrussDiagramProps> = ({ config, result }) =>
                                 cx={node.x} 
                                 cy={node.y} 
                                 r={vbWidth * 0.015} 
-                                fill="#fff" 
-                                stroke="#1e293b" 
+                                fill={tokens.supportFill} 
+                                stroke={tokens.fixedLine} 
                                 strokeWidth={vbWidth * 0.005} 
                             />
                         ))}
@@ -127,15 +131,20 @@ export const TrussDiagram: React.FC<TrussDiagramProps> = ({ config, result }) =>
                                 <g key={`load-${load.id}`}>
                                     {Math.abs(load.fy) > 0 && (
                                         <>
-                                            <line x1={n.x} y1={y1} x2={n.x} y2={y2 + (forceDir < 0 ? vbHeight*0.02 : -vbHeight*0.02)} stroke="#ea580c" strokeWidth={vbWidth * 0.008} />
+                                            <line x1={n.x} y1={y1} x2={n.x} y2={y2 + (forceDir < 0 ? vbHeight*0.02 : -vbHeight*0.02)} stroke={tokens.momentLoad} strokeWidth={vbWidth * 0.008} />
                                             {/* Arrow head */}
                                             <polygon 
                                                 points={`${n.x},${y2} ${n.x - vbWidth*0.015},${y2 - forceDir*vbHeight*0.03} ${n.x + vbWidth*0.015},${y2 - forceDir*vbHeight*0.03}`} 
-                                                fill="#ea580c" 
+                                                fill={tokens.momentLoad} 
                                             />
                                             {/* Text needs to be flipped hack to display correctly */}
                                             <g transform={`translate(${n.x + vbWidth*0.02}, ${y1 + forceDir*arrowLen/2}) scale(1, -1)`}>
-                                                <text fill="#ea580c" fontSize={vbWidth * 0.025} fontWeight="bold">
+                                                <text
+                                                    fill={tokens.momentLoad}
+                                                    fontSize={vbWidth * 0.025}
+                                                    fontWeight="600"
+                                                    style={{ fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}
+                                                >
                                                     {(Math.abs(load.fy)/1000).toFixed(1)} kN
                                                 </text>
                                             </g>
@@ -156,7 +165,7 @@ export const TrussDiagram: React.FC<TrussDiagramProps> = ({ config, result }) =>
                                     <polygon 
                                         key={`sup-${sup.nodeId}`}
                                         points={`${n.x},${n.y - size*0.1} ${n.x - size},${n.y - size*1.5} ${n.x + size},${n.y - size*1.5}`}
-                                        fill="#e2e8f0" stroke="#64748b" strokeWidth={vbWidth*0.004}
+                                        fill={tokens.supportFill} stroke={tokens.beamStroke} strokeWidth={vbWidth*0.004}
                                     />
                                 );
                             } else if (sup.ry) {
@@ -165,7 +174,7 @@ export const TrussDiagram: React.FC<TrussDiagramProps> = ({ config, result }) =>
                                     <circle 
                                         key={`sup-${sup.nodeId}`}
                                         cx={n.x} cy={n.y - size*0.8} r={size*0.6}
-                                        fill="#e2e8f0" stroke="#64748b" strokeWidth={vbWidth*0.004}
+                                        fill={tokens.supportFill} stroke={tokens.beamStroke} strokeWidth={vbWidth*0.004}
                                     />
                                 )
                             }
@@ -176,31 +185,52 @@ export const TrussDiagram: React.FC<TrussDiagramProps> = ({ config, result }) =>
             </div>
 
             {/* Results Legend & Details */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm">
-                    <h4 className="font-semibold text-slate-800 mb-2">Legend</h4>
-                    <div className="flex gap-4">
-                        <div className="flex items-center gap-2"><div className="w-4 h-1 bg-emerald-500 rounded-full"></div><span>Tension</span></div>
-                        <div className="flex items-center gap-2"><div className="w-4 h-1 bg-rose-500 rounded-full"></div><span>Compression</span></div>
-                        <div className="flex items-center gap-2"><div className="w-4 h-1 bg-slate-400 rounded-full"></div><span>Zero Force</span></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-3 bg-subtle border border-border rounded-sm text-xs">
+                    <h4 className="text-[10px] font-semibold text-muted uppercase tracking-widest mb-2">Legend</h4>
+                    <div className="flex flex-wrap gap-4 text-text-secondary">
+                        <div className="flex items-center gap-2">
+                            <div className="w-4 h-0.5" style={{ backgroundColor: tokens.tension }} />
+                            <span>Tension</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <div className="w-4 h-0.5" style={{ backgroundColor: tokens.compression }} />
+                            <span>Compression</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <div className="w-4 h-0.5" style={{ backgroundColor: tokens.zeroForce }} />
+                            <span>Zero Force</span>
+                        </div>
                     </div>
                 </div>
                 
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-sm min-h-[5rem]">
-                    <h4 className="font-semibold text-slate-800 mb-1">Member Inspector</h4>
+                <div className="p-3 bg-subtle border border-border rounded-sm text-xs min-h-[4.5rem]">
+                    <h4 className="text-[10px] font-semibold text-muted uppercase tracking-widest mb-1.5">Member Inspector</h4>
                     {hoveredMember ? (() => {
                         const res = result.memberResults.find(r => r.id === hoveredMember);
-                        if (!res) return <span className="text-slate-400 italic">No data</span>;
+                        if (!res) return <span className="text-muted">No data</span>;
                         return (
-                            <div>
-                                <span className="font-mono bg-slate-200 px-1 py-0.5 rounded mr-2">{res.id}</span>
-                                <span className={`font-semibold ${res.isZero ? 'text-slate-500' : res.isTension ? 'text-emerald-600' : 'text-rose-600'}`}>
-                                    {(res.force / 1000).toFixed(2)} kN {res.isZero ? '' : res.isTension ? '(Tension)' : '(Compression)'}
+                            <div className="flex items-center gap-2">
+                                <span className="tabular-mono bg-surface border border-border px-1.5 py-0.5 rounded-sm text-text">
+                                    {res.id}
+                                </span>
+                                <span
+                                    className="tabular-mono font-semibold"
+                                    style={{
+                                        color: res.isZero
+                                            ? tokens.zeroForce
+                                            : res.isTension
+                                                ? tokens.tension
+                                                : tokens.compression,
+                                    }}
+                                >
+                                    {(res.force / 1000).toFixed(2)} kN{' '}
+                                    {res.isZero ? '' : res.isTension ? '(Tension)' : '(Compression)'}
                                 </span>
                             </div>
                         )
                     })() : (
-                        <span className="text-slate-400 italic">Hover over a member in the diagram...</span>
+                        <span className="text-muted">Hover over a member in the diagram...</span>
                     )}
                 </div>
             </div>

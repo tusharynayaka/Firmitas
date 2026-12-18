@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
+import { Download, Table2 } from 'lucide-react';
 import type { TrussConfig, TrussResult } from '../../types/truss.types';
 import { solveTruss } from '../../lib/trussSolver';
 import { TrussInputs } from './TrussInputs';
 import { TrussDiagram } from './TrussDiagram';
 import { exportAsPNG, exportAsCSV } from '../../lib/exportUtils';
+import { useThemeTokens } from '../../hooks/useThemeTokens';
 
 // Simple Pratt Truss template
 const generatePrattTruss = (span: number, height: number, panels: number): TrussConfig => {
@@ -70,6 +72,7 @@ const generatePrattTruss = (span: number, height: number, panels: number): Truss
 export const TrussCalculator = () => {
     const [config, setConfig] = useState<TrussConfig>(() => generatePrattTruss(20, 5, 4));
     const [result, setResult] = useState<TrussResult | null>(null);
+    const tokens = useThemeTokens();
 
     useEffect(() => {
         const handler = setTimeout(() => {
@@ -80,32 +83,56 @@ export const TrussCalculator = () => {
     }, [config]);
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-            <div className="lg:col-span-1 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-4 space-y-4">
                 <TrussInputs config={config} onChange={setConfig} generateTemplate={generatePrattTruss} />
             </div>
-            <div className="lg:col-span-3 flex flex-col gap-6">
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 h-full min-h-[600px] flex flex-col">
-                    <h2 className="text-lg font-semibold text-slate-900">Truss Analysis</h2>
-                    <div className="flex gap-2">
-                        <button onClick={() => exportAsCSV(result?.memberResults.map(r => ({ ...r, force: (r.force/1000).toFixed(3) })) || [], 'truss-results')} className="p-2 text-sm text-slate-600 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 rounded flex items-center gap-1 transition-colors">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg> CSV
-                        </button>
-                        <button onClick={() => exportAsPNG('truss-diagram-container', 'truss-diagram')} className="p-2 text-sm text-slate-600 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 rounded flex items-center gap-1 transition-colors">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg> PNG
-                        </button>
-                    </div>
-                </div>
-                <div id="truss-diagram-container" className="flex-1 flex flex-col gap-4">
-                    {result ? (
-                        <TrussDiagram config={config} result={result} />
-                    ) : (
-                        <div className="flex-1 flex flex-col items-center justify-center text-slate-500 bg-slate-50 rounded-lg border border-dashed border-slate-300 p-8 text-center">
-                            <span className="font-semibold text-rose-500 mb-2">Unstable Structure or Singular Matrix</span>
-                            <p className="text-sm">Truss configuration is invalid. Ensure you have at least 3 constraints (e.g., one pin and one roller) and that the truss is fully triangulated without mechanisms.</p>
+            <div className="lg:col-span-8 flex flex-col gap-4">
+                <section className="bg-panel rounded-md border border-border overflow-hidden flex flex-col min-h-[600px]">
+                    <div className="bg-panel-header px-4 py-2.5 border-b border-border flex justify-between items-center gap-3">
+                        <h2 className="text-[11px] font-semibold text-text-secondary uppercase tracking-widest">
+                            Truss Analysis
+                        </h2>
+                        <div className="flex gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => exportAsCSV(result?.memberResults.map(r => ({ ...r, force: (r.force/1000).toFixed(3) })) || [], 'truss-results')}
+                                aria-label="Export truss results as CSV"
+                                className="px-2.5 py-1 text-xs font-mono text-text-secondary bg-surface border border-border hover:border-border-strong hover:text-text rounded-sm flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+                            >
+                                <Table2 size={13} aria-hidden="true" />
+                                CSV
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => exportAsPNG('truss-diagram-container', 'truss-diagram')}
+                                aria-label="Export truss diagram as PNG"
+                                className="px-2.5 py-1 text-xs font-mono text-text-secondary bg-surface border border-border hover:border-border-strong hover:text-text rounded-sm flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+                            >
+                                <Download size={13} aria-hidden="true" />
+                                PNG
+                            </button>
                         </div>
-                    )}
-                </div>
+                    </div>
+                    <div
+                        id="truss-diagram-container"
+                        className="flex-1 flex flex-col gap-4 p-4 bg-panel"
+                        style={{ backgroundColor: tokens.panel }}
+                    >
+                        {result ? (
+                            <TrussDiagram config={config} result={result} />
+                        ) : (
+                            <div className="flex-1 flex flex-col items-center justify-center text-muted bg-surface rounded-sm border border-dashed border-border-strong p-8 text-center">
+                                <span className="text-xs font-semibold text-danger mb-2 uppercase tracking-wider">
+                                    Unstable Structure or Singular Matrix
+                                </span>
+                                <p className="text-xs max-w-md">
+                                    Truss configuration is invalid. Ensure you have at least 3 constraints (e.g., one pin and one roller) and that the truss is fully triangulated without mechanisms.
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                </section>
             </div>
         </div>
     );
